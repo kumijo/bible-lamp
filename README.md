@@ -9,3 +9,8 @@
 Claude가 상황에 맞춰 말씀을 풀어 주는 기능은 claude.ai 버전에서 쓸 수 있습니다: https://claude.ai/artifact/FESqiPKL4F6TmAmTJ6xm59
 
 본문: King James Version (퍼블릭 도메인), 데이터 출처 https://github.com/thiagobodruk/bible
+
+## 새가족 등록 (기쁜소식구미교회)
+
+`newfamily/` 폴더는 새가족 등록카드 앱입니다. 주소: https://kumijo.github.io/bible-lamp/newfamily/
+등록 내용은 그 기기의 브라우저 안에만 저장되고 서버로 보내지지 않습니다. 명단은 CSV(엑셀)와 백업 파일(JSON)로 받을 수 있고, 카드는 A4 가로로 인쇄하거나 PDF로 저장할 수 있습니다.
