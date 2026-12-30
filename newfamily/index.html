@@ -87,7 +87,13 @@ textarea{width:100%;min-height:90px;border:0;border-bottom:1px solid #bbb3a0;bac
 .consent h4{margin:0 0 6px;font-size:18px}
 .consent p{margin:4px 0 10px;font-size:13px;color:var(--muted)}
 .consent .inline{margin:6px 0}
-.sig{width:100%;height:110px;border:1px dashed #bbb3a0;border-radius:8px;touch-action:none;background:#fff;display:block}
+.sigprev{width:100%;height:110px;border:1.5px dashed #bbb3a0;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--sage-d);font-weight:700;padding:4px}
+.sigprev img{max-width:100%;max-height:100%;object-fit:contain}
+.sigmodal{position:fixed;inset:0;z-index:20;background:#fff;display:flex;flex-direction:column;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+.sigmodal .hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:17px;margin-bottom:8px}
+.sigmodal canvas{flex:1;width:100%;min-height:0;border:2px dashed var(--sage);border-radius:12px;background:#fffdf8;touch-action:none;-webkit-user-select:none;user-select:none;display:block}
+.sigmodal .ft2{display:flex;gap:8px;margin-top:10px}
+.sigmodal .ft2 .btn{flex:1}
 .sigbar{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:4px}
 .foot{position:relative;z-index:1;text-align:center;font-family:"Gowun Batang",serif;color:var(--brown);font-size:28px;margin:22px 0 0}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(251,246,236,.96);border-top:1px solid #e8e0c8;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
@@ -261,8 +267,8 @@ textarea{width:100%;min-height:90px;border:0;border-bottom:1px solid #bbb3a0;bac
           <label style="display:flex;gap:8px;align-items:center;font-weight:700" class="req"><input type="checkbox" name="agree">위 내용에 동의합니다</label>
           <div class="inline"><label>작성일 <input type="date" name="signDate"></label></div>
           <div style="font-size:14px;margin-top:6px">등록자 서명</div>
-          <canvas class="sig" id="sig"></canvas>
-          <div class="sigbar"><span>손가락으로 서명해 주세요</span><button type="button" class="link" id="sigClr">다시 쓰기</button></div>
+          <button type="button" class="sigprev" id="sigPrev">✍️ 여기를 눌러 서명하기</button>
+          <div class="sigbar"><span>누르면 크게 서명하는 화면이 열려요</span><button type="button" class="link" id="sigClr" style="white-space:nowrap">지우기</button></div>
         </div>
       </aside>
     </div>
@@ -289,6 +295,11 @@ textarea{width:100%;min-height:90px;border:0;border-bottom:1px solid #bbb3a0;bac
   <button class="btn main" type="button" id="saveBtn">등록하기</button>
 </div>
 <div class="toast" id="toast"></div>
+<div class="sigmodal hidden" id="sigModal">
+  <div class="hd"><span>등록자 서명</span><span style="font-weight:400;color:var(--muted);font-size:14px">손가락으로 아래 칸에 써 주세요</span></div>
+  <canvas id="sig"></canvas>
+  <div class="ft2"><button class="btn" type="button" id="sigCancel">취소</button><button class="btn" type="button" id="sigRedo">다시 쓰기</button><button class="btn main" type="button" id="sigOk">완료</button></div>
+</div>
 <div id="print"></div>
 
 <svg id="defs" width="0" height="0" style="position:absolute">
@@ -318,7 +329,7 @@ textarea{width:100%;min-height:90px;border:0;border-bottom:1px solid #bbb3a0;bac
 const KEY="kumi-newfamily-v1";
 const $=s=>document.querySelector(s);
 const f=$("#f");
-let editingId=null, photo="", sigDirty=false;
+let editingId=null, photo="", sign="";
 
 /* ---------- storage ---------- */
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}}
@@ -350,19 +361,40 @@ $("#photoIn").onchange=e=>{
 function setPhoto(d){photo=d||"";const im=$("#photoImg");if(photo){im.src=photo;im.classList.remove("hidden");$("#photoBox").classList.add("has")}else{im.removeAttribute("src");im.classList.add("hidden");$("#photoBox").classList.remove("has")}}
 $("#photoDel").onclick=e=>{e.preventDefault();e.stopPropagation();setPhoto("")};
 
-/* ---------- signature pad ---------- */
-const cv=$("#sig"),cx=cv.getContext("2d");
-function sizeSig(keep){const data=keep&&sigDirty?cv.toDataURL():null;const r=cv.getBoundingClientRect();const dpr=window.devicePixelRatio||1;
-  cv.width=Math.max(1,r.width*dpr);cv.height=Math.max(1,r.height*dpr);cx.setTransform(dpr,0,0,dpr,0,0);cx.lineWidth=2.4;cx.lineCap="round";cx.lineJoin="round";cx.strokeStyle="#222";
-  if(data)drawSig(data)}
-function drawSig(d){const im=new Image();im.onload=()=>{const r=cv.getBoundingClientRect();cx.drawImage(im,0,0,r.width,r.height)};im.src=d}
-let drawing=false,last=null;
-function pt(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
-cv.addEventListener("pointerdown",e=>{drawing=true;last=pt(e);cv.setPointerCapture(e.pointerId)});
-cv.addEventListener("pointermove",e=>{if(!drawing)return;const p=pt(e);cx.beginPath();cx.moveTo(last.x,last.y);cx.lineTo(p.x,p.y);cx.stroke();last=p;sigDirty=true});
-["pointerup","pointercancel","pointerleave"].forEach(t=>cv.addEventListener(t,()=>drawing=false));
-$("#sigClr").onclick=()=>{cx.clearRect(0,0,cv.width,cv.height);sigDirty=false};
-window.addEventListener("resize",()=>sizeSig(true));
+/* ---------- signature pad (full-screen, touch + mouse) ---------- */
+const cv=$("#sig"),cx=cv.getContext("2d"),modal=$("#sigModal");
+let drawing=false,last=null,inked=false;
+function sizeSig(){const r=cv.getBoundingClientRect();const dpr=window.devicePixelRatio||1;
+  cv.width=Math.max(1,Math.round(r.width*dpr));cv.height=Math.max(1,Math.round(r.height*dpr));
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.lineWidth=3;cx.lineCap="round";cx.lineJoin="round";cx.strokeStyle="#1d1d1d";inked=false}
+function pos(cX,cY){const r=cv.getBoundingClientRect();return{x:cX-r.left,y:cY-r.top}}
+function start(p){drawing=true;last=p;cx.beginPath();cx.arc(p.x,p.y,1.4,0,7);cx.fillStyle="#1d1d1d";cx.fill();inked=true}
+function move(p){if(!drawing)return;cx.beginPath();cx.moveTo(last.x,last.y);cx.lineTo(p.x,p.y);cx.stroke();last=p;inked=true}
+function end(){drawing=false}
+cv.addEventListener("touchstart",e=>{e.preventDefault();const t=e.changedTouches[0];start(pos(t.clientX,t.clientY))},{passive:false});
+cv.addEventListener("touchmove",e=>{e.preventDefault();const t=e.changedTouches[0];move(pos(t.clientX,t.clientY))},{passive:false});
+cv.addEventListener("touchend",e=>{e.preventDefault();end()},{passive:false});
+cv.addEventListener("touchcancel",end);
+cv.addEventListener("mousedown",e=>{e.preventDefault();start(pos(e.clientX,e.clientY))});
+window.addEventListener("mousemove",e=>{if(drawing)move(pos(e.clientX,e.clientY))});
+window.addEventListener("mouseup",end);
+function showSign(){const b=$("#sigPrev");b.innerHTML=sign?'<img alt="서명">':"✍️ 여기를 눌러 서명하기";if(sign)b.querySelector("img").src=sign}
+function openSig(){modal.classList.remove("hidden");document.body.style.overflow="hidden";requestAnimationFrame(()=>{sizeSig();if(sign){const im=new Image();im.onload=()=>{const r=cv.getBoundingClientRect();const k=Math.min(r.width*.9/im.width,r.height*.6/im.height,1.5);const w=im.width*k,h=im.height*k;cx.drawImage(im,(r.width-w)/2,(r.height-h)/2,w,h);inked=true};im.src=sign}})}
+function closeSig(){modal.classList.add("hidden");document.body.style.overflow="";drawing=false}
+$("#sigPrev").onclick=openSig;
+$("#sigCancel").onclick=closeSig;
+$("#sigRedo").onclick=()=>{cx.clearRect(0,0,cv.width,cv.height);inked=false};
+$("#sigOk").onclick=()=>{
+  sign="";
+  if(inked){const w=cv.width,h=cv.height,d=cx.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=-1,y1=-1;
+    for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){if(d[(y*w+x)*4+3]>20){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+    if(x1>=0){const pad=Math.round(12*(window.devicePixelRatio||1));x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w,x1+pad);y1=Math.min(h,y1+pad);
+      const bw=x1-x0,bh=y1-y0,sc=Math.min(1,600/bw,300/bh);const o=document.createElement("canvas");o.width=Math.max(1,Math.round(bw*sc));o.height=Math.max(1,Math.round(bh*sc));
+      o.getContext("2d").drawImage(cv,x0,y0,bw,bh,0,0,o.width,o.height);sign=o.toDataURL("image/png")}}
+  showSign();closeSig();
+};
+$("#sigClr").onclick=()=>{sign="";showSign()};
+window.addEventListener("resize",()=>{if(!modal.classList.contains("hidden")&&!drawing){const keep=inked?cv.toDataURL():null;sizeSig();if(keep){const im=new Image();im.onload=()=>{const r=cv.getBoundingClientRect();cx.drawImage(im,0,0,r.width,r.height);inked=true};im.src=keep}}});
 
 /* ---------- read / write form ---------- */
 function collect(){
@@ -372,7 +404,7 @@ function collect(){
   o.newBeliever=f.newBeliever.checked;o.agree=f.agree.checked;
   o.family=[...$("#famBody").children].map(tr=>{const v={};tr.querySelectorAll("input").forEach(i=>v[i.dataset.k]=i.value.trim());return v}).filter(v=>v.rel||v.name||v.birth||v.faith);
   o.services=[...document.querySelectorAll("#svc input[type=checkbox]:checked")].map(i=>i.value);
-  o.photo=photo;o.sign=sigDirty?cv.toDataURL("image/png"):"";
+  o.photo=photo;o.sign=sign;
   return o;
 }
 function fill(o){
@@ -384,7 +416,7 @@ function fill(o){
   document.querySelectorAll("#svc input[type=checkbox]").forEach(i=>i.checked=(o.services||[]).includes(i.value));
   $("#famBody").innerHTML="";const fam=o.family||[];fam.forEach(famRow);for(let i=fam.length;i<4;i++)famRow();
   setPhoto(o.photo||"");
-  cx.clearRect(0,0,cv.width,cv.height);sigDirty=false;if(o.sign){sigDirty=true;drawSig(o.sign)}
+  sign=o.sign||"";showSign();
 }
 function blank(){editingId=null;fill({regDate:today(),signDate:today(),no:nextNo()});$("#saveBtn").textContent="등록하기"}
 
@@ -478,7 +510,7 @@ function printCards(list){$("#print").innerHTML=list.map(card).join("");setTimeo
 
 /* ---------- tabs ---------- */
 function show(v){const form=v==="form";f.classList.toggle("hidden",!form);$("#listView").classList.toggle("hidden",form);$("#bar").classList.toggle("hidden",!form);
-  $("#tabForm").classList.toggle("on",form);$("#tabList").classList.toggle("on",!form);if(!form)renderList();else sizeSig(true)}
+  $("#tabForm").classList.toggle("on",form);$("#tabList").classList.toggle("on",!form);if(!form)renderList()}
 $("#tabForm").onclick=()=>show("form");$("#tabList").onclick=()=>show("list");
 
 /* ---------- install as phone app ---------- */
@@ -508,7 +540,7 @@ $("#tabForm").onclick=()=>show("form");$("#tabList").onclick=()=>show("list");
 })();
 
 /* ---------- start ---------- */
-sizeSig(false);blank();count();
+blank();count();
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
 </script>
