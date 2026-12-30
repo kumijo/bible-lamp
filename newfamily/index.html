@@ -97,11 +97,19 @@ textarea{width:100%;min-height:90px;border:0;border-bottom:1px solid #bbb3a0;bac
   .flower{width:88px;height:76px}
   header.top{padding:52px 8px 4px}
   .photo{aspect-ratio:4/3;max-height:300px}
-  .bar .btn{padding:12px 12px;font-size:15px}
-  .btn.main{min-width:110px}
+  .bar .btn{padding:12px 10px;font-size:15px;white-space:nowrap}
+  .bar{gap:6px}
+  .btn.main{min-width:0;flex:1}
   .fam th{letter-spacing:0;font-size:14px}
   .fam input{padding:10px 4px;font-size:15px}
 }
+.install{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;background:#fff;border:1.5px solid var(--sage);border-radius:14px;padding:12px 14px;margin:0 auto 12px;max-width:640px}
+.install img{width:44px;height:44px;border-radius:10px;flex:none}
+.install .t{flex:1 1 180px;font-size:14px;color:var(--muted)}
+.install .t b{display:block;color:var(--ink);font-size:16px}
+.install #instBtn{white-space:nowrap}
+@media (max-width:480px){.install #instBtn{order:5;flex:1 1 100%}.install .x{position:absolute;right:6px;top:4px}.install .t{padding-right:18px}}
+.install .x{border:0;background:none;color:#aaa;font-size:20px;cursor:pointer;padding:4px}
 .req::after{content:" *";color:var(--coral)}
 /* list */
 .list{position:relative;z-index:1;background:var(--paper);border:1px solid #e8e0c8;border-radius:18px;padding:18px}
@@ -165,6 +173,12 @@ textarea{width:100%;min-height:90px;border:0;border-bottom:1px solid #bbb3a0;bac
     <button id="tabList">등록 명단 <span id="cnt"></span></button>
   </nav>
 
+  <div class="install hidden" id="install">
+    <img src="icon-192.png" alt="">
+    <div class="t"><b>휴대폰에 앱으로 설치하기</b><span id="instMsg">버튼을 누르면 홈 화면에 앱 아이콘이 생겨요.</span></div>
+    <button class="btn main" type="button" id="instBtn" style="min-width:0">설치</button>
+    <button class="x" type="button" id="instX" aria-label="닫기">×</button>
+  </div>
   <!-- ============ FORM ============ -->
   <form id="f" autocomplete="off" novalidate>
     <div class="meta">
@@ -466,6 +480,32 @@ function printCards(list){$("#print").innerHTML=list.map(card).join("");setTimeo
 function show(v){const form=v==="form";f.classList.toggle("hidden",!form);$("#listView").classList.toggle("hidden",form);$("#bar").classList.toggle("hidden",!form);
   $("#tabForm").classList.toggle("on",form);$("#tabList").classList.toggle("on",!form);if(!form)renderList();else sizeSig(true)}
 $("#tabForm").onclick=()=>show("form");$("#tabList").onclick=()=>show("list");
+
+/* ---------- install as phone app ---------- */
+(function(){
+  const box=$("#install"),btn=$("#instBtn"),msg=$("#instMsg");
+  const ua=navigator.userAgent;
+  const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+  if(standalone||localStorage.getItem("kumi-install-hide")==="1")return;
+  let deferred=null;
+  const isIOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const inKakao=/KAKAOTALK/i.test(ua), inApp=/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
+  const mobile=/Android|iPhone|iPad|iPod/i.test(ua)||isIOS;
+  function showBox(text,label){msg.textContent=text;btn.textContent=label;btn.classList.toggle("hidden",!label);box.classList.remove("hidden")}
+  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;showBox("버튼을 누르면 홈 화면에 앱 아이콘이 생겨요.","설치")});
+  window.addEventListener("appinstalled",()=>{box.classList.add("hidden");toast("설치되었어요! 홈 화면의 '새가족 등록' 아이콘으로 여세요")});
+  btn.onclick=async()=>{
+    if(deferred){deferred.prompt();const r=await deferred.userChoice;deferred=null;if(r.outcome!=="accepted")toast("나중에 다시 설치할 수 있어요");return}
+    if(inKakao){location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.href);return}
+    toast("브라우저 메뉴에서 '홈 화면에 추가'를 눌러 주세요");
+  };
+  $("#instX").onclick=()=>{box.classList.add("hidden");localStorage.setItem("kumi-install-hide","1")};
+  if(!mobile)return;
+  if(inKakao)showBox("카카오톡 안에서는 설치가 안 돼요. 버튼을 눌러 인터넷 앱(Chrome)으로 연 뒤 설치해 주세요.","Chrome으로 열기");
+  else if(inApp)showBox("이 앱 안에서는 설치가 안 돼요. 오른쪽 위 메뉴에서 '다른 브라우저로 열기'를 누른 뒤 설치해 주세요.","");
+  else if(isIOS)showBox("아래쪽 공유 버튼(□↑)을 누르고 '홈 화면에 추가'를 눌러 주세요.","");
+  else setTimeout(()=>{if(!deferred)showBox("Chrome 오른쪽 위 메뉴(⋮)에서 '홈 화면에 추가' 또는 '앱 설치'를 눌러 주세요. 삼성 인터넷은 아래 메뉴(≡)의 '현재 페이지 추가 → 홈 화면'이에요.","")},2500);
+})();
 
 /* ---------- start ---------- */
 sizeSig(false);blank();count();
